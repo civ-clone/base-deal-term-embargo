@@ -10,8 +10,11 @@ import Effect from '@civ-clone/core-rule/Effect';
 import EmbargoTerm from '../EmbargoTerm';
 import Game from '@civ-clone/core-game/Game';
 import Player from '@civ-clone/core-player/Player';
+import TermValid from '@civ-clone/core-deal/Rules/TermValid';
 import TermInRules from '@civ-clone/core-deal/Rules/TermInRules';
-import { agreements } from '@civ-clone/core-agreement/Agreement';
+import AgreementEnded from '@civ-clone/core-agreement/Rules/AgreementEnded';
+import { AgreementEnding } from '@civ-clone/core-agreement/agreeing';
+import { Agreement, agreements } from '@civ-clone/core-agreement/Agreement';
 import { carryOut } from '@civ-clone/core-deal/carryOut';
 import { checkDeal } from '@civ-clone/core-deal/settle';
 import { choicesOf } from '@civ-clone/core-deal/terms';
@@ -76,7 +79,16 @@ describe('EmbargoTerm', (): void => {
       on = (): Player[] =>
         choicesOf(one, two, EmbargoTerm, game.rules).map((term) =>
           (term as EmbargoTerm).against()
-        );
+        ),
+      reasons: string[] = [];
+
+    game.rules.register(
+      new AgreementEnded(
+        new Effect((_: Agreement, { reason }: AgreementEnding): void => {
+          reasons.push(reason);
+        })
+      )
+    );
 
     expect(on()).eql([three, four]);
     await carryOut(embargo, game.rules);
@@ -84,6 +96,15 @@ describe('EmbargoTerm', (): void => {
 
     game.rules.process(Defeated, three, null);
     expect(game.extension(agreements).entries()).length(0);
+    expect(reasons).eql(['enemy-defeated']);
+  });
+
+  it('has rules of its own name', (): void => {
+    const { game } = setUp();
+
+    expect(game.rules.get(TermValid).map((rule) => rule.id())).eql([
+      'base-deal-term-embargo:valid',
+    ]);
   });
 
   it('is known to a saved game', (): void => {
